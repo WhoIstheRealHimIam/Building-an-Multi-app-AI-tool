@@ -1,0 +1,9 @@
+Streamlit
+
+Huggingface_hub
+
+Groq
+
+python-dotenv
+
+openai>=1.0.0
