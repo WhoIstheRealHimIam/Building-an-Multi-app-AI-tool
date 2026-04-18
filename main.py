@@ -99,15 +99,106 @@ def RMM():
     st.markdown(html + "</div>", unsafe_allow_html=True)
 
 
-                 
+def run_img_gen():
+    import io
+    from PIL import Image
+
+    
+    FAU = "https://filters-zeta.vercel.app/api/filter"
+
+    # ✅ Use stable working model
+
+    IMG_MODEL = "black-forest-labs/FLUX.1-schnell"
+
+    img_client = InferenceClient(config.HF_API_KEY)
+
+    st.title("Safe AI image generator")
+
+    def is_prompt_safe(prompt: str):
+        try:
+            response = requests.post(FAU, 
+                                     json={"text": prompt},
+                                     timeout=10
+                                     )
+            
+            if response.status_code != 200:
+                return False, f"Filter API error: {response.status_code}"
+            
+            data = response.json()
+
+            if data.get("ok") is True:
+                return True, None
+            else:
+                return False, data.get("reason", "Unsafe prompt")
+            
+
+        except Exception as e:
+            return False, f"Filter Error: {e}"
+        
+
+    def generate_image(prompt: str):
+        safe, err = is_prompt_safe(prompt)
+
+        if not safe:
+            return None, err
+        
+        try:
+            result = img_client.text_to_image(
+                prompt=prompt,
+                model=IMG_MODEL
+            )
+
+            if isinstance(result, bytes):
+                image = Image.open(io.BytesIO(result))
+
+            else:
+                image = result
+            return image, None
+        
+        except Exception as e:
+            return None, f"Generation Error: {e}"
+        
+
+    with st.form("img_form"):
+        prompt = st.text_area("Enter Image Description: ", height=120)
+        submit = st.form_submit_button("Generate Image", use_container_width=True)
+
+    if submit:
+        if not prompt.strip():
+            st.warning("Please enter a prompt.")
+
+        else:
+            with st.spinner("Generating image..."):
+                image, error = generate_image(prompt.strip())
+            if error:
+                st.error(error)
+
+            else:
+                st.image(image, use_container_width=True)
+                st.session_state.generated_image = image
 
 
 
+    if "generated_image" in st.session_state:
+        image = st.session_state.generated_image
+        buf = io.BytesIO()
+        image.save(buf, format="PNG")
+
+        st.download_button(
+                           "Download Image",
+                           buf.getvalue(),
+                           "generated_image.png",
+                           "image/png"
+        )
+        
+def main():
+    st.sidebar.title("Choose AI Feature")
+    opt = st.sidebar.selectbox("", ["AI Teaching Assistant", "Math Mastermind", "Safe Image Generator"])
+
+    if opt== "AI Teaching Assistant": ATA()
+    elif opt == "Math Mastermind": RMM()
+    elif opt == "Safe Image Generator": run_img_gen()
 
 
-
-
-
-
-
-
+if __name__ == "__main__":
+    main()
